@@ -125,15 +125,6 @@ flowchart LR
 | QQQ    | downtrend | -6.8%      | high (41%) | random-walk (0.47) | 44     | -3.4% |
 ```
 
---------------------|-----------|--------|----------|----------|--------------------|
-| momentum_rotation  | $1,000.89 | +0.01% |   0.0%   |  100%    | BIL 90%            |
-| trend_voltarget    | $1,000.89 | +0.01% |   0.0%   |  100%    | BIL 90%            |
-| leveraged_trend    | $1,000.00 | +0.00% |   0.0%   |  100%    | BIL 90%            |
-| hot_momentum       | $1,000.00 | +0.00% |   0.0%   |  100%    | V 30% MA 30% PG 30%|
-
-Market read: QQQ 6.5% below its 200-day average (downtrend), volatility high (82nd pct)
-```
-
 ---
 
 ## 🧠 Strategies
