@@ -7,7 +7,7 @@
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Alpaca](https://img.shields.io/badge/broker-Alpaca-FFD600)
 ![Mode](https://img.shields.io/badge/mode-paper%20trading-2ea44f)
-![Tests](https://img.shields.io/badge/offline%20tests-57%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/offline%20tests-61%20passing-2ea44f)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 <img src="docs/equity_curve.svg" alt="Growth of $1,000 per strategy, backtest 2016-2026" width="900">
@@ -34,7 +34,7 @@
   - Live-vs-backtest drift check.
 - 📰 **Daily brief.** After each run, a Markdown report shows decisions, holdings, market regime (trend, volatility, Hurst, RSI) and flags.
 - ⏰ **Hands-free.** One cron line. The bot trades only in the last 35 minutes before the US close and holds overnight, so it doesn't count as day trading.
-- ✅ **Tested.** 57 offline checks run against a fake broker. No API keys needed.
+- ✅ **Tested.** 61 offline checks run against a fake broker. No API keys needed.
 
 ---
 
@@ -244,7 +244,7 @@ backtest.py       backtester with the same risk throttle as live
 indicators.py     SMA, RSI, momentum
 data.py           Alpaca daily price downloads
 config.py         settings from .env
-test_offline.py   57 checks against a fake broker (no keys needed)
+test_offline.py   61 checks against a fake broker (no keys needed)
 run_bot.sh        cron wrapper
 research/         analysis scripts (hindsight test, trade frequency, chart)
 docs/             guide and chart
