@@ -57,6 +57,38 @@ logging.basicConfig(
 log = logging.getLogger("bot")
 
 
+RETRY_DELAYS = (3, 10, 30)  # seconds between attempts for temporary API errors
+TRANSIENT_STATUS = {429, 500, 502, 503, 504}
+
+
+def is_transient(exc: Exception) -> bool:
+    """True for errors worth retrying: Alpaca 5xx / rate limits, timeouts, dropped connections."""
+    status = getattr(exc, "status_code", None)
+    if status in TRANSIENT_STATUS:
+        return True
+    try:
+        import requests
+        if isinstance(exc, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
+            return True
+    except ImportError:
+        pass
+    return "internal server error" in str(exc).lower()
+
+
+def with_retry(fn, label: str, delays=RETRY_DELAYS):
+    """Call fn(); on a temporary error wait and try again. Read-only calls only:
+    never wrap order submission (a retry could place a duplicate order)."""
+    for attempt, delay in enumerate((*delays, None), start=1):
+        try:
+            return fn()
+        except Exception as exc:
+            if delay is None or not is_transient(exc):
+                raise
+            log.warning("%s: temporary error (attempt %d of %d): %s. Retrying in %ds.",
+                        label, attempt, len(delays) + 1, exc, delay)
+            time.sleep(delay)
+
+
 def record_trade(row: dict) -> None:
     new_file = not TRADES_CSV.exists()
     with TRADES_CSV.open("a", newline="") as f:
@@ -339,7 +371,7 @@ def main() -> int:
              config.PAPER, args.dry_run)
 
     # 1. Market clock: trade only in the last minutes before the close.
-    clock = client.get_clock()
+    clock = with_retry(client.get_clock, "Market clock")
     minutes_to_close = (clock.next_close - clock.timestamp).total_seconds() / 60
     if not args.force:
         if not clock.is_open:
@@ -351,7 +383,7 @@ def main() -> int:
             return 0
 
     # 2. Account and (whole-account mode) daily loss guard.
-    account = client.get_account()
+    account = with_retry(client.get_account, "Account")
     equity, last_equity = float(account.equity), float(account.last_equity)
     day_change = (equity / last_equity - 1) if last_equity else 0.0
     log.info("Account equity $%.2f (today %+.2f%%), buying power $%.2f",
@@ -362,12 +394,14 @@ def main() -> int:
         return 0
 
     # 3. Plan every strategy (risk limits applied per sub-account).
-    all_positions = client.get_all_positions()
+    all_positions = with_retry(client.get_all_positions, "Positions")
     orders, infos, errors = [], [], []
     for name, capital in sleeves:
         try:
-            rows, info = plan_sleeve(client, name, capital, equity, day_change,
-                                     all_positions, args.dry_run)
+            rows, info = with_retry(
+                lambda: plan_sleeve(client, name, capital, equity, day_change,
+                                    all_positions, args.dry_run),
+                f"[{name}] Planning")
             orders += rows
             infos.append(info)
         except Exception as exc:  # one broken strategy shouldn't stop the others

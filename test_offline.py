@@ -81,6 +81,7 @@ def main():
     risk_checks()
     validator_checks()
     sub_account_checks()
+    retry_checks()
     print("\nAll offline checks passed.")
 
 
@@ -219,6 +220,49 @@ def sub_account_checks():
     import report
     md = report.build_brief([info], [], [], report.market_read([closes]), [], 100000.0, True, {})
     check("## Needs your decision" in md and "STALE" in md and "| QQQ |" in md, "brief lists sub-accounts, flags, market read")
+
+
+
+def retry_checks():
+    print("\n-- Retries for temporary API errors --")
+    import bot
+    from alpaca.common.exceptions import APIError
+
+    class Http(Exception):
+        def __init__(self, status):
+            super().__init__(f"HTTP {status}")
+            self.status_code = status
+
+    calls = []
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise APIError('{"code":50010000,"message":"internal server error occurred"}')
+        return "ok"
+    check(bot.with_retry(flaky, "test", delays=(0, 0, 0)) == "ok" and len(calls) == 3,
+          "retry: Alpaca 'internal server error' succeeds on the 3rd try")
+
+    calls.clear()
+    def broken():
+        calls.append(1)
+        raise Http(403)
+    try:
+        bot.with_retry(broken, "test", delays=(0, 0, 0)); ok = False
+    except Http:
+        ok = len(calls) == 1
+    check(ok, "retry: a real error (403 forbidden) is not retried")
+
+    calls.clear()
+    def down():
+        calls.append(1)
+        raise Http(503)
+    try:
+        bot.with_retry(down, "test", delays=(0, 0)); ok = False
+    except Http:
+        ok = len(calls) == 3
+    check(ok, "retry: gives up after the last attempt and reports the error")
+    check(bot.is_transient(Http(429)) and not bot.is_transient(ValueError("bad weights")),
+          "retry: rate limits retry, strategy bugs don't")
 
 
 if __name__ == "__main__":
